@@ -5,17 +5,17 @@ import {
 } from '../services/index.js'
 import { sendSuccess } from '../utils/index.js'
 
-export async function createRegistration(req, res) {
+export const createRegistration = async (req, res) => {
   const registration = await createRegistrationService(req.body)
   return sendSuccess(res, registration, 201)
 }
 
-export async function getRegistration(req, res) {
+export const getRegistration = async (req, res) => {
   const registration = await getRegistrationService(req.params.registrationCode)
   return sendSuccess(res, registration)
 }
 
-export async function listRegistrations(req, res) {
+export const listRegistrations = async (req, res) => {
   const registrations = await listRegistrationsService()
   return sendSuccess(res, registrations)
 }

@@ -1,0 +1,71 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProgramType {
+  COMPETITION @map("competition")
+  WORKSHOP    @map("workshop")
+}
+
+enum TicketType {
+  COMPETITOR @map("competitor")
+  AUDIENCE   @map("audience")
+}
+
+enum CompetitionCategory {
+  SOLO @map("solo")
+  DUO  @map("duo")
+  TEAM @map("team")
+}
+
+enum RegistrationStatus {
+  PENDING_PAYMENT @map("pending_payment")
+  REGISTERED      @map("registered")
+  PAID            @map("paid")
+  CANCELLED       @map("cancelled")
+}
+
+model Registration {
+  id               String       @id @default(uuid()) @db.Uuid
+  registrationCode String       @unique @map("registration_code")
+  programSlug      String       @map("program_slug")
+  programTitle     String       @map("program_title")
+  programType      ProgramType  @map("program_type")
+  ticketTypes      TicketType[] @map("ticket_types")
+
+  fullName    String   @map("full_name")
+  stageName   String?  @map("stage_name")
+  dateOfBirth DateTime @map("date_of_birth") @db.Date
+  phone       String
+  email       String
+  socialLink  String?  @map("social_link")
+  city        String
+
+  category      CompetitionCategory?
+  danceStyle    String?              @map("dance_style")
+  crewName      String?              @map("crew_name")
+  experience    String?
+  note          String?              @db.VarChar(500)
+  acceptedTerms Boolean              @map("accepted_terms")
+
+  amount          Int
+  transferContent String             @map("transfer_content")
+  ticketSummary   String             @map("ticket_summary")
+  status          RegistrationStatus @default(PENDING_PAYMENT)
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+
+  @@index([email])
+  @@index([phone])
+  @@index([status])
+  @@map("registrations")
+}
