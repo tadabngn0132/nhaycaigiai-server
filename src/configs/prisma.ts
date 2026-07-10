@@ -3,7 +3,7 @@ import { PrismaClient } from '@prisma/client'
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL })
 
-const globalForPrisma = globalThis
+const globalForPrisma = globalThis as typeof globalThis & { prisma?: PrismaClient }
 
 const prisma = globalForPrisma.prisma ?? new PrismaClient({ adapter })
 

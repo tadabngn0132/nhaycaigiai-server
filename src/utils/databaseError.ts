@@ -6,15 +6,14 @@ const PRISMA_ERROR_RESPONSES = {
   P1002: { statusCode: 503, message: 'Ket noi co so du lieu qua thoi gian cho.' },
 }
 
-export const normalizeDatabaseError = (error) => {
-  if (error?.statusCode) return error
+export const normalizeDatabaseError = (error: unknown): Error => {
+  if (error instanceof AppError) return error
 
-  const response = PRISMA_ERROR_RESPONSES[error?.code] ?? {
+  const code = error instanceof Error && 'code' in error ? String(error.code) : ''
+  const response = PRISMA_ERROR_RESPONSES[code as keyof typeof PRISMA_ERROR_RESPONSES] ?? {
     statusCode: 500,
     message: 'Khong the xu ly du lieu luc nay.',
   }
-  const databaseError = new Error(response.message, { cause: error })
-  databaseError.statusCode = response.statusCode
-
-  return databaseError
+  return new AppError(response.message, response.statusCode, undefined, { cause: error })
 }
+import { AppError } from '../types/index.js'

@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer'
 import config from '../configs/index.js'
+import type { RegistrationConfirmation } from '../types/index.js'
 
 const transporter = config.mail.enabled
   ? nodemailer.createTransport({
@@ -13,7 +14,7 @@ const transporter = config.mail.enabled
     })
   : null
 
-export const sendRegistrationConfirmation = async (registration) => {
+export const sendRegistrationConfirmation = async (registration: RegistrationConfirmation): Promise<void> => {
   if (!transporter) return
 
   try {

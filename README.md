@@ -9,6 +9,19 @@ npm install
 npm run dev
 ```
 
+Build va chay production:
+
+```bash
+npm run build
+npm start
+```
+
+Can cau hinh `DATABASE_URL` tro den PostgreSQL truoc khi chay. Prisma migration:
+
+```bash
+npx prisma migrate deploy
+```
+
 Mac dinh server chay tai `http://localhost:3000`.
 
 ## Endpoints
@@ -24,4 +37,4 @@ Frontend co the dung:
 VITE_API_URL=http://localhost:3000
 ```
 
-Du lieu dang ky hien duoc luu tai `data/registrations.json` de co the chay ngay khong can cai them database driver.
+Du lieu dang ky duoc luu trong PostgreSQL thong qua Prisma.
