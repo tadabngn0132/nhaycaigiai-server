@@ -1,10 +1,9 @@
-import crypto from 'crypto'
+import crypto from 'node:crypto'
 import config from '../configs/index.js'
-import {
-  createRegistration as saveRegistration,
-  findRegistrationByCode,
-  listRegistrations,
-} from '../models/index.js'
+import prisma from '../configs/prisma.js'
+import { normalizeDatabaseError } from '../utils/databaseError.js'
+import { validateRegistration } from '../validations/registration/index.js'
+import { sendRegistrationConfirmation } from './mail.js'
 
 const TICKETS = [
   {
@@ -19,102 +18,38 @@ const TICKETS = [
   },
 ]
 
-const VALID_PROGRAM_TYPES = ['competition', 'workshop']
-const VALID_TICKET_TYPES = TICKETS.map((ticket) => ticket.value)
-const VALID_CATEGORIES = ['solo', 'duo', 'team']
-
-function normalizeString(value) {
-  return typeof value === 'string' ? value.trim() : ''
+const PROGRAM_TYPE_TO_DB = {
+  competition: 'COMPETITION',
+  workshop: 'WORKSHOP',
+}
+const TICKET_TYPE_TO_DB = {
+  competitor: 'COMPETITOR',
+  audience: 'AUDIENCE',
+}
+const CATEGORY_TO_DB = {
+  solo: 'SOLO',
+  duo: 'DUO',
+  team: 'TEAM',
 }
 
-function isValidUrl(value) {
-  if (!value) return true
-
-  try {
-    const url = new URL(value)
-    return ['http:', 'https:'].includes(url.protocol)
-  } catch {
-    return false
-  }
-}
-
-function getTicketTotal(ticketTypes) {
-  return TICKETS
+const getTicketTotal = (ticketTypes) =>
+  TICKETS
     .filter((ticket) => ticketTypes.includes(ticket.value))
     .reduce((sum, ticket) => sum + ticket.priceValue, 0)
-}
 
-function getTicketSummary(ticketTypes) {
-  return TICKETS
+const getTicketSummary = (ticketTypes) =>
+  TICKETS
     .filter((ticket) => ticketTypes.includes(ticket.value))
     .map((ticket) => ticket.title)
     .join(' + ')
-}
 
-function validateRegistration(input) {
-  const errors = {}
-  const data = {
-    programSlug: normalizeString(input.programSlug),
-    programTitle: normalizeString(input.programTitle),
-    programType: input.programType,
-    ticketTypes: Array.isArray(input.ticketTypes) ? input.ticketTypes : [],
-    fullName: normalizeString(input.fullName),
-    stageName: normalizeString(input.stageName),
-    dateOfBirth: normalizeString(input.dateOfBirth),
-    phone: normalizeString(input.phone),
-    email: normalizeString(input.email).toLowerCase(),
-    socialLink: normalizeString(input.socialLink),
-    city: normalizeString(input.city),
-    category: input.category,
-    danceStyle: normalizeString(input.danceStyle),
-    crewName: normalizeString(input.crewName),
-    experience: normalizeString(input.experience),
-    note: normalizeString(input.note),
-    acceptedTerms: input.acceptedTerms,
-  }
-
-  if (!data.programSlug) errors.programSlug = 'Vui long chon giai dau hoac workshop.'
-  if (!data.programTitle) errors.programTitle = 'Vui long chon giai dau hoac workshop.'
-  if (!VALID_PROGRAM_TYPES.includes(data.programType)) errors.programType = 'Loai chuong trinh khong hop le.'
-  if (!data.ticketTypes.length) errors.ticketTypes = 'Vui long chon it nhat mot loai ve.'
-  if (data.ticketTypes.some((ticketType) => !VALID_TICKET_TYPES.includes(ticketType))) {
-    errors.ticketTypes = 'Loai ve khong hop le.'
-  }
-  if (data.fullName.length < 2) errors.fullName = 'Vui long nhap ho va ten.'
-  if (!data.dateOfBirth) errors.dateOfBirth = 'Vui long chon ngay sinh.'
-  if (!/^(0|\+84)[0-9]{9}$/.test(data.phone)) errors.phone = 'So dien thoai chua dung dinh dang.'
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) errors.email = 'Email chua dung dinh dang.'
-  if (!isValidUrl(data.socialLink)) errors.socialLink = 'Vui long nhap duong dan Instagram/Facebook hop le.'
-  if (!data.city) errors.city = 'Vui long chon tinh/thanh pho.'
-  if (data.note.length > 500) errors.note = 'Ghi chu toi da 500 ky tu.'
-  if (data.acceptedTerms !== true) errors.acceptedTerms = 'Ban can dong y voi dieu le cuoc thi.'
-
-  const isCompetitor = data.programType === 'competition' && data.ticketTypes.includes('competitor')
-  if (isCompetitor) {
-    if (!data.stageName) errors.stageName = 'Vui long nhap ten thi dau.'
-    if (!data.crewName) errors.crewName = 'Vui long nhap crew/nhom/studio.'
-    if (!VALID_CATEGORIES.includes(data.category)) errors.category = 'Vui long chon bang thi.'
-    if (!data.danceStyle) errors.danceStyle = 'Vui long chon the loai nhay.'
-    if (!data.experience) errors.experience = 'Vui long chon kinh nghiem.'
-  }
-
-  if (Object.keys(errors).length) {
-    const error = new Error('Du lieu dang ky khong hop le.')
-    error.statusCode = 400
-    error.details = errors
-    throw error
-  }
-
-  return data
-}
-
-function createRegistrationCode() {
+const createRegistrationCode = () => {
   const timestamp = Date.now().toString().slice(-6)
   const suffix = crypto.randomBytes(2).toString('hex').toUpperCase()
   return `NCG30-${timestamp}-${suffix}`
 }
 
-export async function createRegistration(input) {
+export const createRegistration = async (input) => {
   const data = validateRegistration(input)
   const registrationCode = createRegistrationCode()
   const amount = getTicketTotal(data.ticketTypes)
@@ -130,19 +65,45 @@ export async function createRegistration(input) {
     fullName: data.fullName,
   }
 
-  const registration = {
-    ...data,
-    ...response,
-    status: amount > 0 ? 'pending_payment' : 'registered',
-    createdAt: new Date().toISOString(),
+  try {
+    await prisma.registration.create({
+      data: {
+        ...data,
+        programType: PROGRAM_TYPE_TO_DB[data.programType],
+        ticketTypes: data.ticketTypes.map((ticketType) => TICKET_TYPE_TO_DB[ticketType]),
+        dateOfBirth: new Date(`${data.dateOfBirth}T00:00:00.000Z`),
+        stageName: data.stageName || null,
+        socialLink: data.socialLink || null,
+        category: CATEGORY_TO_DB[data.category] || null,
+        danceStyle: data.danceStyle || null,
+        crewName: data.crewName || null,
+        experience: data.experience || null,
+        note: data.note || null,
+        registrationCode,
+        amount,
+        transferContent: response.transferContent,
+        ticketSummary: response.ticketSummary,
+        status: amount > 0 ? 'PENDING_PAYMENT' : 'REGISTERED',
+      },
+    })
+  } catch (error) {
+    throw normalizeDatabaseError(error)
   }
 
-  await saveRegistration(registration)
+  await sendRegistrationConfirmation(response)
   return response
 }
 
-export async function getRegistration(registrationCode) {
-  const registration = await findRegistrationByCode(registrationCode)
+export const getRegistration = async (registrationCode) => {
+  let registration
+
+  try {
+    registration = await prisma.registration.findUnique({
+      where: { registrationCode },
+    })
+  } catch (error) {
+    throw normalizeDatabaseError(error)
+  }
 
   if (!registration) {
     const error = new Error('Khong tim thay dang ky.')
@@ -153,4 +114,10 @@ export async function getRegistration(registrationCode) {
   return registration
 }
 
-export { listRegistrations }
+export const listRegistrations = async () => {
+  try {
+    return await prisma.registration.findMany({ orderBy: { createdAt: 'desc' } })
+  } catch (error) {
+    throw normalizeDatabaseError(error)
+  }
+}
