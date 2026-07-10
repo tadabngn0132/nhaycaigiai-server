@@ -44,7 +44,7 @@ export const registrationSchema = z.object({
     ['category', 'Vui long chon bang thi.'],
     ['danceStyle', 'Vui long chon the loai nhay.'],
     ['experience', 'Vui long chon kinh nghiem.'],
-  ]
+  ] as const
 
   requiredFields.forEach(([field, message]) => {
     if (!data[field]) context.addIssue({ code: 'custom', path: [field], message })

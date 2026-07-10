@@ -4,6 +4,8 @@ import prisma from '../configs/prisma.js'
 import { normalizeDatabaseError } from '../utils/databaseError.js'
 import { validateRegistration } from '../validations/registration/index.js'
 import { sendRegistrationConfirmation } from './mail.js'
+import { AppError, type RegistrationConfirmation } from '../types/index.js'
+import type { CompetitionCategory, ProgramType, TicketType } from '@prisma/client'
 
 const TICKETS = [
   {
@@ -16,28 +18,30 @@ const TICKETS = [
     title: 'Ve nguoi xem',
     priceValue: 0,
   },
-]
+] as const
 
-const PROGRAM_TYPE_TO_DB = {
+const PROGRAM_TYPE_TO_DB: Record<'competition' | 'workshop', ProgramType> = {
   competition: 'COMPETITION',
   workshop: 'WORKSHOP',
 }
-const TICKET_TYPE_TO_DB = {
+const TICKET_TYPE_TO_DB: Record<'competitor' | 'audience', TicketType> = {
   competitor: 'COMPETITOR',
   audience: 'AUDIENCE',
 }
-const CATEGORY_TO_DB = {
+const CATEGORY_TO_DB: Record<'solo' | 'duo' | 'team', CompetitionCategory> = {
   solo: 'SOLO',
   duo: 'DUO',
   team: 'TEAM',
 }
 
-const getTicketTotal = (ticketTypes) =>
+type TicketTypeValue = (typeof TICKETS)[number]['value']
+
+const getTicketTotal = (ticketTypes: readonly TicketTypeValue[]) =>
   TICKETS
     .filter((ticket) => ticketTypes.includes(ticket.value))
     .reduce((sum, ticket) => sum + ticket.priceValue, 0)
 
-const getTicketSummary = (ticketTypes) =>
+const getTicketSummary = (ticketTypes: readonly TicketTypeValue[]) =>
   TICKETS
     .filter((ticket) => ticketTypes.includes(ticket.value))
     .map((ticket) => ticket.title)
@@ -49,11 +53,11 @@ const createRegistrationCode = () => {
   return `NCG30-${timestamp}-${suffix}`
 }
 
-export const createRegistration = async (input) => {
+export const createRegistration = async (input: unknown): Promise<RegistrationConfirmation> => {
   const data = validateRegistration(input)
   const registrationCode = createRegistrationCode()
   const amount = getTicketTotal(data.ticketTypes)
-  const response = {
+  const response: RegistrationConfirmation = {
     registrationCode,
     amount,
     transferContent: `${registrationCode} ${data.fullName}`.toUpperCase(),
@@ -74,7 +78,7 @@ export const createRegistration = async (input) => {
         dateOfBirth: new Date(`${data.dateOfBirth}T00:00:00.000Z`),
         stageName: data.stageName || null,
         socialLink: data.socialLink || null,
-        category: CATEGORY_TO_DB[data.category] || null,
+        category: data.category ? CATEGORY_TO_DB[data.category] : null,
         danceStyle: data.danceStyle || null,
         crewName: data.crewName || null,
         experience: data.experience || null,
@@ -94,7 +98,7 @@ export const createRegistration = async (input) => {
   return response
 }
 
-export const getRegistration = async (registrationCode) => {
+export const getRegistration = async (registrationCode: string) => {
   let registration
 
   try {
@@ -106,9 +110,7 @@ export const getRegistration = async (registrationCode) => {
   }
 
   if (!registration) {
-    const error = new Error('Khong tim thay dang ky.')
-    error.statusCode = 404
-    throw error
+    throw new AppError('Khong tim thay dang ky.', 404)
   }
 
   return registration

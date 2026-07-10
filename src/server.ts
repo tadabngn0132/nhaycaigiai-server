@@ -8,7 +8,7 @@ const server = app.listen(config.port, () => {
 
 let isShuttingDown = false
 
-const shutdown = (signal) => {
+const shutdown = (signal: NodeJS.Signals) => {
   if (isShuttingDown) return
   isShuttingDown = true
 

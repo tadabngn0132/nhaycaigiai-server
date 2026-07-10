@@ -8,7 +8,7 @@ import { asyncHandler } from '../utils/index.js'
 
 const router = express.Router()
 
-router.get('/health', (req, res) => {
+router.get('/health', (_req, res) => {
   res.json({ status: 'ok' })
 })
 
