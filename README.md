@@ -9,6 +9,8 @@ lai de phat trien o giai doan sau.
 Tai lieu tong quan kien truc, request flow, database va trach nhiem tung file:
 [ARCHITECTURE.md](./ARCHITECTURE.md).
 
+Checklist va payload test thu cong: [MANUAL_TEST.md](./MANUAL_TEST.md).
+
 ## Chay local
 
 ```bash
