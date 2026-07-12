@@ -87,7 +87,8 @@ export const createRegistration = async (input: unknown): Promise<RegistrationCo
         amount,
         transferContent: response.transferContent,
         ticketSummary: response.ticketSummary,
-        status: amount > 0 ? 'PENDING_PAYMENT' : 'REGISTERED',
+        // MVP registration-only: payment/SePay sẽ được bổ sung ở giai đoạn sau.
+        status: 'REGISTERED',
       },
     })
   } catch (error) {
