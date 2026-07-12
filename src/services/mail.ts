@@ -27,8 +27,7 @@ export const sendRegistrationConfirmation = async (registration: RegistrationCon
         `Ma dang ky: ${registration.registrationCode}`,
         `Chuong trinh: ${registration.programTitle}`,
         `Loai ve: ${registration.ticketSummary}`,
-        `So tien: ${registration.amount.toLocaleString('vi-VN')} VND`,
-        `Noi dung chuyen khoan: ${registration.transferContent}`,
+        'Ho so cua ban da duoc ghi nhan thanh cong.',
       ].join('\n'),
     })
   } catch (error) {
